@@ -1,7 +1,7 @@
 import numpy as np
 
 class QuidProQuo:
-    def __init__(self, player_values, lambdas, debug = False):
+    def __init__(self, player_values, lambdas, policy = "min", debug = False):
         """
         Initializes the QuidProQuo class with player values and transformation coefficients.
 
@@ -15,6 +15,7 @@ class QuidProQuo:
         self.n_samples = player_values.shape[1]
         self._reset_calculation()
         self.debug = debug
+        self.policy = policy
 
         # Validate that all λ_j,0 are positive
         if not np.all(self.lambdas[:, 0] > 0):
@@ -33,12 +34,21 @@ class QuidProQuo:
 
     def _calculate_winners(self, transformed_values):
         """Determines the winning players for each round."""
-        return np.argmin(transformed_values, axis=0, keepdims=True).flatten()
+        if self.policy == "min":
+            return np.argmin(transformed_values, axis=0, keepdims=True).flatten()
+        else:
+            return np.argmax(transformed_values, axis=0, keepdims=True).flatten()
 
     def _calculate_utilities(self, winners):
         """Calculates total utility for each player based on their wins."""
         for k in range(self.n_samples):
-            self.utilities[winners[k]] += self.player_values[winners[k]][k]
+            if self.policy == "min":
+                for j in range(len(self.player_values)):
+                    # Only add to the players who are not the winners for that k round.
+                    if j != winners[k]:
+                        self.utilities[j] += self.player_values[j][k]
+            else: # max
+                self.utilities[winners[k]] += self.player_values[winners[k]][k]
         self.utilities = self.utilities / self.n_samples
         return self.utilities
 

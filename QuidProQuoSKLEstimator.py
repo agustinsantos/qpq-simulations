@@ -75,7 +75,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         - y (ignored): Not used, exists for compatibility with sklearn API.
         """
         # Initialize the QuidProQuoBatch instance using X and initial lambdas
-        self.qpq_instance = QuidProQuoBatch(X.T, self.initial_lambdas, self.batch_size, False)
+        self.qpq_instance = QuidProQuoBatch(X, self.initial_lambdas, self.batch_size, False)
         self.current_lambdas = self.initial_lambdas.copy()
         self.n_players = self.qpq_instance.player_values.shape[0]
         
@@ -113,7 +113,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
                     diff = self.learning_rate * m_hat / (np.sqrt(v_hat) + 1e-8)
 
                 # Update lambdas and accumulate for averaging
-                self.current_lambdas -= diff
+                self.current_lambdas += diff
                 self.qpq_instance.update_lambdas(self.current_lambdas)
                 
                 # Accumulate for averaging (Polyak–Ruppert averaging)
@@ -126,7 +126,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
 
             # print(f"avg_lambdas={avg_lambdas} for iteration={iteration}")
             # Check for convergence
-            if np.all(np.abs(self.current_lambdas - avg_lambdas) <= self.tolerance):
+            if np.all(np.abs(diff) <= self.tolerance):
                 print(f"Converged after {iteration + 1} iterations.")
                 break
 
@@ -146,6 +146,42 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         - X: Feature matrix (ignored in this implementation).
         """
         return self.current_lambdas
+
+    def score(self, X, y=None):
+        """
+        Custom scoring method for QuidProQuoSKLEstimator.
+        Computes a score based on the task distribution accuracy or utility achieved 
+        for each player. The score should be consistent with the QuidProQuo algorithm's objectives.
+
+        Parameters
+        ----------
+            Parameters:
+            - X (np.array): Matrix of player values of shape (samples, players).
+            - y (ignored): Not used, exists for compatibility with sklearn API.
+            True labels or performance targets to compare against. Not used in this
+            specific QuidProQuo implementation, but may be needed for compatibility with
+            scikit-learn's GridSearchCV.
+
+        Returns
+        -------
+        float
+            A numeric score indicating the algorithm's performance. Higher values
+            represent better performance.
+        """
+        # Assuming X holds the player data for which we calculate the utility score
+        # or task distribution accuracy based on QuidProQuo's calculations.
+
+        qpq_tmp_instance = QuidProQuoBatch(X.T, self.initial_lambdas, self.batch_size, False)
+        
+        # Calculate utility based on new values
+        tmp_utility = qpq_tmp_instance.get_system_utility()  # Current utility with current lambdas
+        tmp_utilities = qpq_tmp_instance.get_utilities()
+        tmp_assigned_tasks = qpq_tmp_instance.get_task_distribution()
+        tmp_penalty = self._compute_penalty(tmp_utilities, tmp_assigned_tasks)
+        tmp_score = tmp_utility + tmp_penalty
+
+        # Higher values represent better performance.
+        return 1 - tmp_score
 
     def _penalty_lq(self, current_utilities, current_task_counts, weight_factors, norm_order, target_utilities, target_task_counts):
         """
@@ -212,7 +248,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         """
         # Use _penalty_lq to calculate the total penalty
         penalty = self._penalty_lq(utilities, assigned_tasks, self.w_array, self.q, self.goal_utils, self.goal_tasks)
-        return penalty
+        return - penalty
 
     def _compute_gradient(self):
         """

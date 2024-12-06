@@ -56,7 +56,7 @@ for idx, samples in enumerate(arr_samples):
     print(f"Working with samples={samples}")
     for iter in range(n_iter):
         player_values = simulation.simu_gaussian(num_players, samples, corrMatrix)
-        qpq_instance = QuidProQuo(player_values, initial_lambdas, False)
+        qpq_instance = QuidProQuo(player_values, initial_lambdas, "max", False)
 
         original_utility = qpq_instance.get_system_utility()  # Current utility with current lambdas
         original_utilities = qpq_instance.get_utilities()
@@ -93,4 +93,4 @@ sns.boxplot(width=0.2, data=history_task_penalty_df, ax=flattened_axes[2], showf
 
 # Display the plot
 plt.show()
-fig.savefig('qpq_history.png')
+fig.savefig('qpq_history_argmax.png')

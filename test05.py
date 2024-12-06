@@ -39,7 +39,7 @@ print(f"corrMatrix={corrMatrix}")
 player_values = simulation.simu_gaussian(num_players, samples, corrMatrix)
 
 # Set weight factors for penalties
-w_array = np.array([5, 5])
+w_array = np.array([20, 20])
 
 # Set the order of the norm for penalization
 q = 2.0
@@ -53,7 +53,7 @@ initial_lambdas = np.array([[1, 0], [0.5, 0.5]])
 # initial_lambdas = np.random.rand(num_players, 2)
 
 # steps size
-learning_rate = 0.02
+learning_rate = 0.01
 
 # tolerance
 tolerance_error=1e-5
