@@ -167,6 +167,46 @@ class QuidProQuoEstimator:
                 self.qpq_instance.update_lambdas(current_lambdas)
 
         return gradient, original_score
+    
+    def compute_constraints(self):
+        original_utilities = self.qpq_instance.get_utilities()
+        original_assigned_tasks = self.qpq_instance.get_task_distribution()
+        return self._compute_constraints(original_utilities, original_assigned_tasks)
+    
+    def _compute_constraints(self, utilities, assigned_tasks):
+        """
+        Computes the constraints for the optimization problem, based on utility and task count violations.
+
+        Parameters:
+        - utilities (np.array): Array of current utilities for each player.
+        - assigned_tasks (np.array): Array of current task counts assigned to each player.
+
+        Returns:
+        - constraints (np.array): The vector of constraint violations. Positive values indicate violations.
+        """
+        # Convert inputs to NumPy arrays for consistency
+        utilities = np.asarray(utilities)
+        assigned_tasks = np.asarray(assigned_tasks)
+
+        # Ensure the shape matches targets
+        if utilities.shape != self.goal_utils.shape or assigned_tasks.shape != self.goal_tasks.shape:
+            raise ValueError("Shape mismatch: `utilities` and `assigned_tasks` must match the shape of `goal_utils` and `goal_tasks`.")
+
+        # Compute the utility constraints: current utilities - target utilities
+        utility_constraints = utilities / utilities.sum() - self.goal_utils
+
+        # Compute the task count constraints: current task counts - target task counts
+        task_constraints = assigned_tasks - self.goal_tasks
+
+        # Combine constraints (e.g., stacking utility and task constraints into one vector)
+        constraints = np.hstack((utility_constraints, task_constraints))
+
+        if self.debug:
+            print(f"Utility constraints: {utility_constraints}")
+            print(f"Task constraints: {task_constraints}")
+            print(f"Combined constraints: {constraints}")
+
+        return constraints
 
     def estimate_lambdas(self):
         """

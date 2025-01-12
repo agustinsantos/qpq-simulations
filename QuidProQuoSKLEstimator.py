@@ -4,7 +4,7 @@ from QuidProQuoBatch import QuidProQuoBatch
 
 class QuidProQuoSKLEstimator(BaseEstimator):
     def __init__(self, initial_lambdas =None, batch_size=None, w_array=None, q=None, goal_utils=None, goal_tasks=None,
-                 learning_rate=0.01, tolerance=1e-5, max_iters=1000, optimizer='SGD', beta1=0.8, beta2=0.999):
+                 learning_rate=0.01, decay_rate=0.05, tolerance=1e-5, max_iters=1000, optimizer='SGD', beta1=0.8, beta2=0.999, initial_rho=1.0):
         """
         Initializes the QuidProQuoSKLEstimator class.
         Estimator using a stochastic optimization algorithm with Polyak–Ruppert averaging for lambda parameters in a QPQ Game.
@@ -17,6 +17,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         - goal_utils (np.array): Target utilities for each player as a NumPy array.
         - goal_tasks (np.array): Target task counts for each player as a NumPy array.
         - learning_rate (float): Step size for updating lambdas in each iteration.
+        - decay_rate (float): .
         - tolerance (float): Convergence tolerance for stopping the iterative process.
         - max_iters (int): Maximum number of iterations for convergence.
         - optimizer (str): The optimization algorithm to use ('SGD' or 'Adam').
@@ -31,6 +32,7 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         self.goal_tasks = goal_tasks
         self.learning_rate = learning_rate
         self.tolerance = tolerance
+        self.constraint_tolerance = 1e-4 
         self.max_iters = max_iters
         self.optimizer = optimizer
 
@@ -38,7 +40,12 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         self.beta1 = beta1
         self.beta2 = beta2
 
+        self.initial_rho = initial_rho
+        self.rho_increase_factor = 1.005
+
         self.debug = False
+        self.decay_rate = decay_rate
+
     def set_params(self, **params):
         """
         Set the parameters for the estimator. This method is compatible with GridSearchCV.
@@ -55,20 +62,26 @@ class QuidProQuoSKLEstimator(BaseEstimator):
             'initial_lambdas': self.initial_lambdas,
             'batch_size': self.batch_size,
             'learning_rate': self.learning_rate,
+            'decay_rate': self.decay_rate,
             'tolerance': self.tolerance,
             'max_iters': self.max_iters,
             'optimizer': self.optimizer,
             'beta1': self.beta1,
             'beta2': self.beta2,
+            'initial_rho': self.initial_rho,
             'w_array': self.w_array,
             'q': self.q,
             'goal_utils': self.goal_utils,
             'goal_tasks': self.goal_tasks
         }
-    
+        
     def fit(self, X, y=None):
         """
-        Fits the model using the provided player values matrix `X`.
+        Fits the model using the provided player values matrix `X`
+        Supports multiple optimization methods via `self.optimizer`, including:
+            - ALM: Augmented Lagrangian Method.
+            - SGD: Stochastic Gradient Descent.
+            - Adam: Adam optimizer.
 
         Parameters:
         - X (np.array): Matrix of player values of shape (samples, players).
@@ -79,12 +92,21 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         self.current_lambdas = self.initial_lambdas.copy()
         self.n_players = self.qpq_instance.player_values.shape[0]
         
-        # Initialize optimizer variables
-        self.m = np.zeros_like(self.initial_lambdas)
-        self.v = np.zeros_like(self.initial_lambdas)
-        self.t = 0  # Time step for Adam
+        # Initialize variables based on optimizer
+        if self.optimizer == "ALM":
+            self.mu = np.zeros_like(self.current_lambdas)  # Lagrange multipliers
+            self.rho = self.initial_rho                    # Penalty parameter
+        elif self.optimizer == "Adam":
+            # General optimization variables for Adam
+            self.m = np.zeros_like(self.initial_lambdas)  # For Adam
+            self.v = np.zeros_like(self.initial_lambdas)  # For Adam
+            self.t = 0  # Time step for Adam
+
         self.history_score = []  # Track score history
         self.history_coefs = []  # Track coefficient history
+        self.history_constraints= []  # Track constraints history
+
+        include_penalty = self.optimizer in ["SGD", "Adam"]
 
         for iteration in range(self.max_iters):
             # Reset batch iteration
@@ -92,29 +114,54 @@ class QuidProQuoSKLEstimator(BaseEstimator):
             avg_lambdas = np.zeros_like(self.current_lambdas)
             accumulation_count = 0
 
+            # Update learning rate dynamically for SGD/ALM
+            if self.optimizer in ["SGD", "ALM"]:
+                current_learning_rate = self.learning_rate / (1 + self.decay_rate * iteration)
+
+
             # Iterate over all batches
             for batch_indices in self.qpq_instance:
-                # Compute gradient and score
-                gradient, score = self._compute_gradient()
+                # Compute gradient and score with or without penalty   
+                gradient, score = self._compute_gradient(include_penalty=include_penalty)
+                
                 if self.debug:
-                    print(f"Score={score}, Gradient={gradient} for iteration={iteration}")
+                    if self.optimizer == "ALM":
+                        print(f"Iteration={iteration}, Score={score}, Constraints={constraints}, Lambdas={self.current_lambdas}")
+                    else:
+                        print(f"Iteration={iteration}, Score={score}, Lambdas={self.current_lambdas}")
 
                 # Update lambdas based on selected optimizer
                 if self.optimizer == 'SGD':
-                    diff = self.learning_rate * gradient
+                    diff = current_learning_rate * gradient
                 elif self.optimizer == 'Adam':
-                    # gradient descent algorithm with adam
-                    # https://machinelearningmastery.com/adam-optimization-from-scratch/
+                    # Gradient descent algorithm with Adam
                     self.t += 1
                     self.m = self.beta1 * self.m + (1 - self.beta1) * gradient
                     self.v = self.beta2 * self.v + (1 - self.beta2) * (gradient ** 2)
                     m_hat = self.m / (1 - self.beta1 ** self.t)
                     v_hat = self.v / (1 - self.beta2 ** self.t)
                     diff = self.learning_rate * m_hat / (np.sqrt(v_hat) + 1e-8)
+                elif self.optimizer == "ALM":
+                    # ALM specific update: Lagrange multipliers and penalty handling
+                    constraints = self.compute_constraints()
+                    #print("gradient.shape=",gradient.shape)
+                    #print("self.mu.shape=",self.mu.shape)
+                    #print("self.rho=",self.rho)
+                    #print("constraints.shape=",constraints.shape)
+                    lagrangian_gradient = gradient + self.mu + self.rho * constraints
+                    diff = current_learning_rate * lagrangian_gradient
+
+                    # If using ALM, update Lagrange multipliers
+                    self.mu += self.rho * constraints
+                    
+                    # Adjust the penalty parameter if using ALM
+                    if np.linalg.norm(constraints) > self.constraint_tolerance:
+                        self.rho *= self.rho_increase_factor
 
                 # Update lambdas and accumulate for averaging
                 self.current_lambdas += diff
                 self.qpq_instance.update_lambdas(self.current_lambdas)
+                    
                 
                 # Accumulate for averaging (Polyak–Ruppert averaging)
                 avg_lambdas = ((avg_lambdas * accumulation_count) + self.current_lambdas) / (accumulation_count + 1)
@@ -123,6 +170,8 @@ class QuidProQuoSKLEstimator(BaseEstimator):
                 # Store a copy to history
                 self.history_score.append(score)
                 self.history_coefs.append(self.current_lambdas.copy())
+                if self.optimizer == "ALM":
+                    self.history_constraints.append(constraints.copy())
 
             # print(f"avg_lambdas={avg_lambdas} for iteration={iteration}")
             # Check for convergence
@@ -250,65 +299,115 @@ class QuidProQuoSKLEstimator(BaseEstimator):
         penalty = self._penalty_lq(utilities, assigned_tasks, self.w_array, self.q, self.goal_utils, self.goal_tasks)
         return - penalty
 
-    def _compute_gradient(self):
+    def _compute_gradient(self, include_penalty=True):
         """
         Computes the gradient of the cost function with respect to lambda parameters.
 
+        Parameters:
+        - include_penalty (bool): If True, includes penalties in the gradient calculation; 
+                                otherwise, only considers the base system utility.
+
         Returns:
         - gradient (np.array): Gradient of the cost function with respect to lambdas.
+        - original_score (float): Original cost (utility + penalty, if applicable).
         """
-        current_lambdas = self.current_lambdas
-        original_utility = self.qpq_instance.get_system_utility()  # Current utility with current lambdas
-        original_utilities = self.qpq_instance.get_utilities()
-        original_assigned_tasks = self.qpq_instance.get_task_distribution()
-        original_penalty = self._compute_penalty(original_utilities, original_assigned_tasks)
-        original_score = original_utility + original_penalty
-        if self.debug:
-            print("original_score", original_score)
-            print(f"current_lambdas={current_lambdas}")
 
-        gradient = np.zeros_like(self.current_lambdas)
+        def compute_score_with_lambdas(lambdas):
+            """Helper function to compute score given a lambda configuration."""
+            self.qpq_instance.update_lambdas(lambdas)
+            perturbed_utility = self.qpq_instance.get_system_utility()
+            if include_penalty:
+                perturbed_utilities = self.qpq_instance.get_utilities()
+                perturbed_tasks = self.qpq_instance.get_task_distribution()
+                perturbed_penalty = self._compute_penalty(perturbed_utilities, perturbed_tasks)
+            else:
+                perturbed_penalty = 0.0
+            return perturbed_utility + perturbed_penalty
+        
+        current_lambdas = self.current_lambdas
+
+        # Compute the original score using current lambdas
+        original_score = compute_score_with_lambdas(current_lambdas)
+        if self.debug:
+            print("original_score:", original_score)
+            print("current_lambdas:", current_lambdas)
+
+        # Initialize gradient array
+        gradient = np.zeros_like(current_lambdas)
 
         # Small perturbation for numerical gradient
         epsilon = 1e-4
+
+        # Calculate numerical gradient using central differences
         for i in range(1, self.n_players):
             for j in range(2):  # Two lambda components per player
                 # Perturb lambda positively
-                perturbed_lambdas_plus = current_lambdas.copy()
-                perturbed_lambdas_plus[i, j] += epsilon
-                self.qpq_instance.update_lambdas(perturbed_lambdas_plus)
-                perturbed_utility_plus = self.qpq_instance.get_system_utility()
-                utilities_plus = self.qpq_instance.get_utilities()
-                assigned_tasks_plus = self.qpq_instance.get_task_distribution()
-                penalty_plus = self._compute_penalty(utilities_plus, assigned_tasks_plus)
-                score_plus = perturbed_utility_plus + penalty_plus
+                lambdas_plus = current_lambdas.copy()
+                lambdas_plus[i, j] += epsilon
+                score_plus = compute_score_with_lambdas(lambdas_plus)
                 if self.debug:
                     print(f"score_plus={score_plus} for player {i} and component {j}")
-                    print(f"perturbed_lambdas_plus={perturbed_lambdas_plus}")
 
                 # Perturb lambda negatively
-                perturbed_lambdas_minus = current_lambdas.copy()
-                perturbed_lambdas_minus[i, j] -= epsilon
-                self.qpq_instance.update_lambdas(perturbed_lambdas_minus)
-                perturbed_utility_minus = self.qpq_instance.get_system_utility()
-                utilities_minus = self.qpq_instance.get_utilities()
-                assigned_tasks_minus = self.qpq_instance.get_task_distribution()
-                penalty_minus = self._compute_penalty(utilities_minus, assigned_tasks_minus)
-                score_minus = perturbed_utility_minus + penalty_minus
+                lambdas_minus = current_lambdas.copy()
+                lambdas_minus[i, j] -= epsilon
+                score_minus = compute_score_with_lambdas(lambdas_minus)
                 if self.debug:
                     print(f"score_minus={score_minus} for player {i} and component {j}")
-                    print(f"perturbed_lambdas_minus={perturbed_lambdas_minus}")
 
-                # Calculate numerical gradient using central difference
+                # Central difference approximation
                 gradient[i, j] = (score_plus - score_minus) / (2 * epsilon)
 
-                # Reset lambdas in QuidProQuoBatch instance to original
-                self.qpq_instance.update_lambdas(current_lambdas)
+        # Reset lambdas to original state
+        self.qpq_instance.update_lambdas(current_lambdas)
 
         return gradient, original_score
+
+    def compute_constraints(self):
+        original_utilities = self.qpq_instance.get_utilities()
+        original_assigned_tasks = self.qpq_instance.get_task_distribution()
+        return self._compute_constraints(original_utilities, original_assigned_tasks)
+    
+    def _compute_constraints(self, utilities, assigned_tasks):
+        """
+        Computes the constraints for the optimization problem, based on utility and task count violations.
+
+        Parameters:
+        - utilities (np.array): Array of current utilities for each player.
+        - assigned_tasks (np.array): Array of current task counts assigned to each player.
+
+        Returns:
+        - constraints (np.array): The vector of constraint violations. Positive values indicate violations.
+        """
+        # Convert inputs to NumPy arrays for consistency
+        utilities = np.asarray(utilities)
+        assigned_tasks = np.asarray(assigned_tasks)
+
+        # Ensure the shape matches targets
+        if utilities.shape != np.asarray(self.goal_utils).shape or assigned_tasks.shape != np.asarray(self.goal_tasks).shape:
+            raise ValueError("Shape mismatch: `utilities` and `assigned_tasks` must match the shape of `goal_utils` and `goal_tasks`.")
+
+        # Compute the utility constraints: current utilities - target utilities
+        utility_constraints = utilities / utilities.sum() - self.goal_utils
+
+        # Compute the task count constraints: current task counts - target task counts
+        task_constraints = assigned_tasks - self.goal_tasks
+
+        # Combine constraints (e.g., stacking utility and task constraints into one vector)
+        constraints = np.hstack((utility_constraints, task_constraints)).reshape((2,2))
+
+        if self.debug:
+            print(f"Utility constraints: {utility_constraints}")
+            print(f"Task constraints: {task_constraints}")
+            print(f"Combined constraints: {constraints}")
+
+        return constraints
 
     def get_estimated_lambdas(self):
         return self.current_lambdas
 
     def get_estimated_normalized_lambdas(self):
         return self.qpq_instance.normalize_lambdas()
+
+    def get_history_coefs(self):
+        return self.history_coefs
