@@ -294,6 +294,8 @@ x_opt_p, solutions_p, iter_p, lamb_p, lambdas_p = sgd_with_projection_and_lagran
 x_opt_adam, solutions_adam, iter_adam, lamb_adam, lambdas_adam = sgd_with_adam_lagrange(f, grad_f, h, grad_h, x0, lambda0, step_x=step, step_lambda = step_lambda)
 
 print(f"Number of iteraction SGD without={iter_np}, SGD with={iter_p}, ADAM={iter_adam}")
+print(f"Solution SGD without={x_opt_np}, SGD with={x_opt_p}, ADAM={x_opt_adam}")
+
 plot_trajectories(
     [solutions_np, solutions_p, solutions_adam],
     ["SGD (No Projection)", "SGD (Projection)", "ADAM"],

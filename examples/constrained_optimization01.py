@@ -167,6 +167,8 @@ x_opt_p, solutions_p, iter_p = sgd_with_projection(f, grad_f, h, grad_h, x0, ste
 x_opt_adam, solutions_adam, iter_adam = adam_optimizer(f, grad_f, h, grad_h, x0, step=step)
 
 print(f"Number of iteraction SGD without={iter_np}, SGD with={iter_p}, ADAM={iter_adam}")
+print(f"Solution SGD without={x_opt_np}, SGD with={x_opt_p}, ADAM={x_opt_adam}")
+
 plot_trajectories(
     [solutions_np, solutions_p, solutions_adam],
     ["SGD (No Projection)", "SGD (Projection)", "ADAM"],

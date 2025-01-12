@@ -63,6 +63,7 @@ def grad_h(x, h_list, epsilon=1e-5):
         gradients.append(grad)
     return gradients
 
+
 def sgd_without_projection_and_lagrange(f, grad_f, h_list, grad_h_list, x0, lambda0, step_x=0.01, step_lambda=0.01, max_iter=500, tol=1e-3):
     """
     Stochastic Gradient Descent (SGD) without projection, adapted for multiple constraints.
@@ -252,7 +253,7 @@ def sgd_with_adam_lagrange(
             grad_h_value = grad_h_x[i]
             grad_h_norm_squared = np.dot(grad_h_value, grad_h_value)
 
-            if np.abs(constraint_violation) > tol and grad_h_norm_squared > 1e-8:
+            if np.abs(constraint_violation) > tol and grad_h_norm_squared > tol:
                 adjustment = constraint_violation / grad_h_norm_squared
                 x = x - grad_h_value * adjustment
 
@@ -354,7 +355,7 @@ x_opt_adam, solutions_adam, iter_adam, lamb_adam, lambdas_adam = sgd_with_adam_l
     step_x=step, step_lambda = step_lambda)
 
 print(f"Number of iteraction SGD without={iter_np}, SGD with={iter_p}, ADAM={iter_adam}")
-
+print(f"Solution SGD without={x_opt_np}, SGD with={x_opt_p}, ADAM={x_opt_adam}")
 
 
 def constraint_1(x):
