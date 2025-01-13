@@ -358,76 +358,6 @@ def sgd_with_momentum(
 
     return x, solutions, iter + 1, lambdas, lambda_history, h_values
 
-def sgd_with_projection_and_lagrange(
-    optimizer, x0, lambda0,
-    step_x=0.01, step_lambda=0.01, max_iter=500, tol=1e-3
-):
-    """
-    Stochastic Gradient Descent (SGD) with Projection and Lagrange Multipliers
-
-    Parameters:
-    optimizer (OptimizationWithNoise): Instance of the OptimizationWithNoise class.
-    x0 (array-like): Initial value of x.
-    lambda0 (array-like): Initial values of the Lagrange multipliers.
-    step_x (float): Learning rate for x.
-    step_lambda (float): Learning rate for the Lagrange multipliers.
-    max_iter (int): Maximum number of iterations.
-    tol (float): Convergence tolerance for gradient and constraint.
-
-    Returns:
-    tuple: (x_opt, solutions, iterations, lambda_opt, lambdas)
-        - x_opt: Optimal point x.
-        - solutions: List of all x values during optimization.
-        - iterations: Total number of iterations performed.
-        - lambda_opt: Final values of the Lagrange multipliers.
-        - lambdas: List of all lambda values during optimization.
-    """
-    # Initialize variables
-    x = np.array(x0, dtype=float)  # Starting point for x
-    lamb = np.array(lambda0, dtype=float)  # Starting points for Lagrange multipliers
-    solutions = [x.copy()]  # Store the history of x values
-    lambdas = [lamb.copy()]  # Store the history of lambda values
-
-    for iter in range(max_iter):
-        # 1. Compute the gradient of the Lagrangian: ∇f(x) + Σ(λi * ∇hi(x))
-        grad_f_x = optimizer.gradient_of_objective(x)
-        grad_h_x = optimizer.gradient_of_constraints(x)
-
-        grad = grad_f_x
-        for i in range(len(optimizer.constraints)):
-            grad += lamb[i] * grad_h_x[i]
-
-        # 2. Update x using the gradient descent step
-        x = x - step_x * grad
-
-        # 3. Correct x using the adjustment formulas for each constraint
-        for i in range(len(optimizer.constraints)):
-            constraint_violation = optimizer.constraints[i](x)  # Evaluate the constraint function
-            grad_h_value = grad_h_x[i]           # Gradient of the constraint
-            grad_h_norm_squared = np.dot(grad_h_value, grad_h_value)
-
-            # Apply adjustment only if the constraint violation is significant
-            if np.abs(constraint_violation) > tol and grad_h_norm_squared > 1e-8:
-                adjustment = constraint_violation / grad_h_norm_squared
-                x = x - grad_h_value * adjustment
-
-        # 4. Update the Lagrange multipliers using gradient ascent
-        for i in range(len(optimizer.constraints)):
-            constraint_violation = optimizer.constraints[i](x)
-            lamb[i] = lamb[i] + step_lambda * constraint_violation
-
-        # Save the current solution and multiplier
-        solutions.append(x.copy())
-        lambdas.append(lamb.copy())
-
-        # 5. Check for convergence: norm of the gradient and all constraint values
-        constraint_violations = [np.abs(optimizer.constraints[i](x)) for i in range(len(optimizer.constraints))]
-        if np.linalg.norm(grad) < tol and max(constraint_violations) < tol:
-            break
-
-    # Return the results: optimal x, λ, and optimization history
-    return x, solutions, iter, lamb, lambdas
-
 def sgd_with_adam_lagrange(
     system_to_optimize, 
     x0, 
@@ -634,6 +564,7 @@ def augmented_lagrangian_method(
             break
 
     return x, solutions, iter + 1, lambdas, lambda_history, h_values
+
 # Visualization function
 def plot_trajectories_multiple_constraints(
     solutions_list, labels, constraint_funcs, objective_func, 
