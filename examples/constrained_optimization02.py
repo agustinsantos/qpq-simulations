@@ -176,7 +176,7 @@ def sgd_with_adam_lagrange(
 
         # 1. Compute gradient of Lagrangian: ∇f(x) + λ∇h(x)
         grad = grad_f(x)
-        
+        43
         # 2. Update x using the gradient descent step
         x = x - step_x * grad
         
