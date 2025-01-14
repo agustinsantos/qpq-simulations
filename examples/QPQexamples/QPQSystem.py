@@ -10,9 +10,13 @@ class QPQSystem(OptimizationSystem):
         Parameters:
         - player_values (np.array): Matrix of player values of shape (players, samples).
         """
+        #self.constraints = [self.evaluate_assigned_tasks, self.evaluate_assigned_effort]
         self.constraints = [self.evaluate_assigned_tasks, self.evaluate_assigned_effort]
+        self.constraint_labels = ["Assigned tasks", "Assigned effort"]
         self.n_players = player_values.shape[0]
         self.qpq = QuidProQuo(player_values)
+        self.goal_utils = goal_utils
+        self.goal_taks = goal_taks
 
     def evaluate_objective(self, x):
         """
@@ -29,8 +33,13 @@ class QPQSystem(OptimizationSystem):
 
     def evaluate_assigned_tasks(self, x):
         self.qpq.update_lambdas([[1,0], x])
-        return 0
+        current_tasks_counts = self.qpq.get_task_distribution()
+        task_count_penalty = np.abs(current_tasks_counts - self.goal_taks)
+        return np.sum(task_count_penalty)
 
     def evaluate_assigned_effort(self, x):
         self.qpq.update_lambdas([[1,0], x])
-        return 0
+        current_utilities = self.qpq.get_utilities()
+        mean_utility_per_player = current_utilities/current_utilities.sum()
+        utility_penalty = np.abs(mean_utility_per_player - self.goal_utils)
+        return np.sum(utility_penalty)

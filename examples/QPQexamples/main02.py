@@ -39,8 +39,10 @@ if __name__ == "__main__":
 
     plotter = SystemPlotter(x_range=(0, 2), y_range=(-1, 1), levels=30, resolution=50)
     qpqsys = QPQSystem(player_values, goal_utils, goal_tasks)
-    plotter.plot3D(qpqsys.evaluate_objective, 
-                 [qpqsys.evaluate_constraints], 
-                 show_objective=True, show_constraints=False,
+    plotter.plot(qpqsys.evaluate_objective, 
+                 qpqsys.constraints,
+                 qpqsys.constraint_labels,
+                 show_objective=True, show_constraints=True,
                  solution_point=[1,0],
-                 output_file=f"QPQ_contour3D_rho_{rho1}.png")
+                 output_file=f"QPQ_contour_rho_{rho1}.png",
+                 threshold=0.03)

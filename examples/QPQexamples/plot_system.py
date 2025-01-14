@@ -24,10 +24,17 @@ class SystemPlotter:
         self, 
         objective_func, 
         constraint_funcs=None, 
+        constraint_labels=None, 
         show_objective=True, 
         show_constraints=True, 
         solution_point=None, 
-        output_file=None
+        output_file=None, 
+        threshold=0.1,
+        title="System Plot with Constraints and Solution Point",
+        xlabel="Slope",
+        ylabel="Intersect",
+        objective_colorbar_label="Objective Function Values",
+        solution_label="Solution Point"
     ):
         """
         Plots the objective function and optionally the constraints, highlighting a solution point if provided.
@@ -36,11 +43,21 @@ class SystemPlotter:
         Parameters:
         - objective_func (function): Objective function to plot.
         - constraint_funcs (list of functions or None): List of constraint functions. Default is None.
+        - constraint_labels (list of str or None): List of labels for the constraints. If None, generic names will be used.
         - show_objective (bool): Whether to display the objective function. Default is True.
         - show_constraints (bool): Whether to display constraints. Default is True.
         - solution_point (tuple or None): Coordinates of the solution point as (x, y). Default is None.
         - output_file (str or None): Path to save the plot. If None, the plot is not saved. Default is None.
+        - threshold (float): Threshold for constraint satisfaction. Default is 0.1.
+        - title (str): Title of the plot. Default is "System Plot with Constraints and Solution Point".
+        - xlabel (str): Label for the x-axis. Default is "x".
+        - ylabel (str): Label for the y-axis. Default is "y".
+        - objective_colorbar_label (str): Label for the objective function colorbar. Default is "Objective Function Values".
+        - solution_label (str): Label for the solution point in the legend. Default is "Solution Point".
         """
+        import numpy as np
+        import matplotlib.pyplot as plt
+        
         # Define the range for the parameters
         x1_vals = np.linspace(*self.x_range, self.resolution)
         x2_vals = np.linspace(*self.y_range, self.resolution)
@@ -48,45 +65,55 @@ class SystemPlotter:
 
         # Initialize arrays for the function values and constraint status
         Z = np.zeros_like(X1)
-        constraint_mask = np.ones_like(X1, dtype=bool)  # True by default (all feasible)
-
+        
         # Evaluate the objective function
         if show_objective:
             for i in range(X1.shape[0]):
                 for j in range(X1.shape[1]):
                     Z[i, j] = np.mean(objective_func([X1[i, j], X2[i, j]]))
 
-        # Evaluate the constraints
-        if show_constraints and constraint_funcs is not None:
-            for constraint in constraint_funcs:
-                current_mask = np.vectorize(lambda x, y: constraint([x, y]) == 0)(X1, X2)
-                constraint_mask &= current_mask
-
-        # Apply mask for feasible region if constraints are enabled
-        if show_constraints:
-            Z_masked = np.ma.masked_where(~constraint_mask, Z)
-        else:
-            Z_masked = Z
-
         # Plot
         plt.figure(figsize=(10, 8))
+        
+        # Objective function contour
         if show_objective:
             contour = plt.contour(X1, X2, Z, levels=self.levels, cmap="viridis", alpha=0.5)
             plt.clabel(contour, inline=True, fontsize=10)
-            contour_filled = plt.contourf(X1, X2, Z_masked, levels=self.levels, cmap="coolwarm", alpha=0.8)
-            plt.colorbar(contour_filled, label="Objective Function Values")
+            contour_filled = plt.contourf(X1, X2, Z, levels=self.levels, cmap="coolwarm", alpha=0.8)
+            plt.colorbar(contour_filled, label=objective_colorbar_label)
 
-        if show_constraints:
-            plt.contour(X1, X2, constraint_mask.astype(int), levels=[0.5], colors="red", linestyles="--", linewidths=2)
+        # Constraints as contours
+        if show_constraints and constraint_funcs is not None:
+            # Define a list of unique colormaps for each constraint
+            colormaps = [
+                "RdYlBu", "Blues", "Greens", "ocean", "piper", "inferno", "magma", "cividis", 
+                "coolwarm", "PuOr"
+            ]
+
+            # Use provided labels or generate generic ones
+            if constraint_labels is None:
+                constraint_labels = [f"Constraint {idx + 1}" for idx in range(len(constraint_funcs))]
+            
+            for idx, constraint in enumerate(constraint_funcs):
+                constraint_values = np.vectorize(lambda x, y: np.abs(constraint([x, y])))(X1, X2)
+                levels = np.linspace(0, threshold, num=10)
+                
+                # Select a colormap for the current constraint
+                cmap = colormaps[idx % len(colormaps)]
+
+                # Get the label from the provided list
+                label = constraint_labels[idx] if idx < len(constraint_labels) else f"Constraint {idx + 1}"
+                plt.contour(X1, X2, constraint_values, levels=levels, cmap=cmap, alpha=0.7, label=label)
+                #plt.colorbar(label=f"{label} Deviation")
 
         # Plot the solution point if provided
         if solution_point is not None:
-            plt.scatter(*solution_point, color="blue", label="Solution Point", zorder=5, edgecolor='black')
+            plt.scatter(*solution_point, color="blue", label=solution_label, zorder=5, edgecolor='black')
 
         # Add labels and title
-        plt.title("System Plot with Solution Point")
-        plt.xlabel("x")
-        plt.ylabel("y")
+        plt.title(title)
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabel)
         plt.legend(loc="upper right")
 
         # Save to file if specified
