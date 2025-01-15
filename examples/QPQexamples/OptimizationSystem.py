@@ -2,13 +2,15 @@ import numpy as np
 from abc import ABC, abstractmethod
 
 class OptimizationSystem(ABC):
-    def __init__(self):
+    def __init__(self, step_size=1e-5):
         """
         Generic Optimization System.
 
         Parameters:
+        step_size (float): Step size for gradient calculation (default 1e-5).
         """
         self.constraints = []
+        self.step_size = step_size
 
     @abstractmethod
     def evaluate_objective(self, x):
@@ -65,7 +67,7 @@ class OptimizationSystem(ABC):
         Returns:
         ndarray: The gradient of the objective function at the given point.
         """
-        return self.compute_gradient(self.objective_function, x)
+        return self.compute_gradient(self.evaluate_objective, x)
 
     def gradient_of_constraints(self, x):
         """

@@ -89,6 +89,8 @@ class QuidProQuo:
     def update_lambdas(self, new_lambdas):
         """Updates the transformation coefficients and resets calculations."""
         self.lambdas = new_lambdas
+        if (self.lambdas[0] < 0):
+            self.lambdas[0] = 0
         self._reset_calculation() # Reset the calculated values
 
     def get_task_distribution(self):

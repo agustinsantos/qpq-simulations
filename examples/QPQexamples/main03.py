@@ -3,7 +3,6 @@ import numpy as np
 #!pip install pycop --quiet
 from pycop import simulation
 from pycop import mixture
-from pycop import simulation
 from pycop import utils
 
 import matplotlib.pyplot as plt

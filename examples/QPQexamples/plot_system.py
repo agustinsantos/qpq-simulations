@@ -34,7 +34,7 @@ class SystemPlotter:
         xlabel="Slope",
         ylabel="Intersect",
         objective_colorbar_label="Objective Function Values",
-        solution_label="Solution Point"
+        solution_label="Maximum"
     ):
         """
         Plots the objective function and optionally the constraints, highlighting a solution point if provided.
@@ -86,7 +86,9 @@ class SystemPlotter:
         if show_constraints and constraint_funcs is not None:
             # Define a list of unique colormaps for each constraint
             colormaps = [
-                "RdYlBu", "Blues", "Greens", "ocean", "piper", "inferno", "magma", "cividis", 
+                "Wistia", "Greens", "cool",
+                "RdYlBu", "Blues", "Greens", "ocean", 
+                "piper", "inferno", "magma", "cividis", 
                 "coolwarm", "PuOr"
             ]
 
@@ -118,7 +120,7 @@ class SystemPlotter:
 
         # Save to file if specified
         if output_file is not None:
-            plt.savefig(output_file, dpi=300, bbox_inches="tight")
+            plt.savefig(output_file, dpi=600, bbox_inches="tight")
             print(f"Plot saved to {output_file}")
 
         # Show the plot
@@ -269,4 +271,180 @@ class SystemPlotter:
         plt.ylabel("y")
         plt.legend(["Constraint Boundary"])
         # Display the plot
+        plt.show()
+
+    # Visualization function
+    def plot_trajectories_multiple_constraints(self, 
+        solutions_list, labels, objective_func,
+        constraint_funcs=None, 
+        constraint_labels=None,
+        show_objective=True, 
+        show_constraints=True, 
+        objective_colorbar_label="Objective Function Values",
+        threshold=0.1,
+    ):
+        """
+        Plots trajectories of optimization algorithms with multiple constraints.
+
+        Parameters:
+        - solutions_list (list of lists): Solutions for different methods.
+        - labels (list of str): Labels for the trajectories.
+        - constraint_funcs (list of functions): List of constraint functions to visualize.
+        - objective_func (function): Objective function.
+        - constraint_funcs (list of functions or None): List of constraint functions. Default is None.
+        - constraint_labels (list of str or None): List of labels for the constraints. If None, generic names will be used.
+        """
+        x1_vals = np.linspace(*self.x_range, 400)
+        x2_vals = np.linspace(*self.y_range, 400)
+        X1, X2 = np.meshgrid(x1_vals, x2_vals)
+
+        plt.figure(figsize=(10, 8))
+        
+        # Initialize arrays for the function values and constraint status
+        Z = np.zeros_like(X1)
+        
+        # Evaluate the objective function
+        if show_objective:
+            for i in range(X1.shape[0]):
+                for j in range(X1.shape[1]):
+                    Z[i, j] = np.mean(objective_func([X1[i, j], X2[i, j]]))
+
+            contour = plt.contour(X1, X2, Z, levels=self.levels, cmap="viridis", alpha=0.5)
+            plt.clabel(contour, inline=True, fontsize=10)
+            contour_filled = plt.contourf(X1, X2, Z, levels=self.levels, cmap="coolwarm", alpha=0.8)
+            plt.colorbar(contour_filled, label=objective_colorbar_label)
+
+        # Plotting trajectories of solutions
+        for solutions, label in zip(solutions_list, labels):
+            plt.plot([sol[0] for sol in solutions], [sol[1] for sol in solutions], marker='o', label=label)
+
+        # Constraints as contours
+        if show_constraints and constraint_funcs is not None:
+            # Define a list of unique colormaps for each constraint
+            colormaps = [
+                "RdYlBu", "Blues", "Greens", "ocean", "piper", "inferno", "magma", "cividis", 
+                "coolwarm", "PuOr"
+            ]
+
+            # Use provided labels or generate generic ones
+            if constraint_labels is None:
+                constraint_labels = [f"Constraint {idx + 1}" for idx in range(len(constraint_funcs))]
+            
+            for idx, constraint in enumerate(constraint_funcs):
+                constraint_values = np.vectorize(lambda x, y: np.abs(constraint([x, y])))(X1, X2)
+                levels = np.linspace(0, threshold, num=10)
+                
+                # Select a colormap for the current constraint
+                cmap = colormaps[idx % len(colormaps)]
+
+                # Get the label from the provided list
+                label = constraint_labels[idx] if idx < len(constraint_labels) else f"Constraint {idx + 1}"
+                plt.contour(X1, X2, constraint_values, levels=levels, cmap=cmap, alpha=0.7, label=label)
+                #plt.colorbar(label=f"{label} Deviation")
+
+        plt.title("Trajectories: Optimization Methods with Multiple Constraints")
+        plt.xlabel("$x_0$")
+        plt.ylabel("$x_1$")
+        plt.legend()
+        plt.grid(True)
+        plt.show()
+
+
+    def plotv2(
+        self, 
+        objective_func, 
+        constraint_funcs=None, 
+        constraint_labels=None, 
+        show_objective=True, 
+        show_constraints=True, 
+        solution_point=None, 
+        output_file=None, 
+        threshold=0.1,
+        title="System Plot with Constraints and Solution Point",
+        xlabel="Slope",
+        ylabel="Intersect",
+        objective_colorbar_label="Objective Function Values",
+        solution_label="Maximum"
+    ):
+        """
+        Plots the objective function and optionally the constraints, highlighting a solution point if provided.
+        Saves the plot to a file if output_file is specified.
+
+        Additional functionality: Fits and plots a straight line through constraint evaluations.
+        """
+        # Define the range for the parameters
+        x1_vals = np.linspace(*self.x_range, self.resolution)
+        x2_vals = np.linspace(*self.y_range, self.resolution)
+        X1, X2 = np.meshgrid(x1_vals, x2_vals)
+
+        # Initialize arrays for the function values and constraint status
+        Z = np.zeros_like(X1)
+        
+        # Evaluate the objective function
+        if show_objective:
+            for i in range(X1.shape[0]):
+                for j in range(X1.shape[1]):
+                    Z[i, j] = np.mean(objective_func([X1[i, j], X2[i, j]]))
+
+        # Plot
+        plt.figure(figsize=(10, 8))
+        
+        # Objective function contour
+        if show_objective:
+            contour = plt.contour(X1, X2, Z, levels=self.levels, cmap="viridis", alpha=0.5)
+            plt.clabel(contour, inline=True, fontsize=10)
+            contour_filled = plt.contourf(X1, X2, Z, levels=self.levels, cmap="coolwarm", alpha=0.8)
+            plt.colorbar(contour_filled, label=objective_colorbar_label)
+
+        # Constraints as contours
+        if show_constraints and constraint_funcs is not None:
+            if constraint_labels is None:
+                constraint_labels = [f"Constraint {idx + 1}" for idx in range(len(constraint_funcs))]
+            
+            interpolated_lines = []  # Store interpolation data for legend
+            for idx, constraint in enumerate(constraint_funcs):
+                # Evaluate the constraint over the grid
+                constraint_values = np.vectorize(lambda x, y: np.abs(constraint([x, y])))(X1, X2)
+                levels = np.linspace(0, threshold, num=10)
+                
+                # Plot constraint as a contour
+                plt.contour(X1, X2, constraint_values, levels=levels, cmap="Wistia", alpha=0.7)
+                
+                # Gather boundary points where constraint is satisfied
+                satisfied_points = np.argwhere(constraint_values < threshold)
+                if satisfied_points.size > 0:
+                    x_satisfied = X1[satisfied_points[:, 0], satisfied_points[:, 1]]
+                    y_satisfied = X2[satisfied_points[:, 0], satisfied_points[:, 1]]
+
+                    # Fit a straight line
+                    if len(x_satisfied) > 1 and len(y_satisfied) > 1:
+                        coeffs = np.polyfit(x_satisfied, y_satisfied, deg=1)
+                        line_label = f"{constraint_labels[idx]} (fit: y = {coeffs[0]:.2f}x + {coeffs[1]:.2f})"
+                        interpolated_lines.append((coeffs, line_label))
+                        plt.plot(
+                            x1_vals,
+                            coeffs[0] * x1_vals + coeffs[1],  # Line equation: y = mx + b
+                            label=line_label,
+                            linestyle='--',
+                            linewidth=2
+                        )
+        
+        # Plot the solution point if provided
+        if solution_point is not None:
+            plt.scatter(*solution_point, color="blue", label=solution_label, zorder=5, edgecolor='black')
+
+        # Add labels and title
+        plt.title(title)
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabel)
+
+        # Add legend
+        plt.legend(loc="upper right")
+
+        # Save to file if specified
+        if output_file is not None:
+            plt.savefig(output_file, dpi=600, bbox_inches="tight")
+            print(f"Plot saved to {output_file}")
+
+        # Show the plot
         plt.show()
