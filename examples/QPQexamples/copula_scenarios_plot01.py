@@ -130,13 +130,13 @@ if __name__ == "__main__":
     goal_utils = [0.5, 0.5]
     goal_tasks = [0.5, 0.5]
 
-    # # Scenario 1: Independent with uniform marginals
+    # Scenario 1: Independent with uniform marginals
     uniform_marginals = [uniform(loc=0, scale=1), uniform(loc=0, scale=1)]
     samples = generate_independent_samples(num_samples)
     plot_samples(samples, "Independent Samples with Uniform Marginals")
     evaluate_qpq_system(samples, goal_utils, goal_tasks, "./images/QPQ_uniform_marginals.png")
 
-    # # Scenario 2: Independent with beta marginals
+    # Scenario 2: Independent with beta marginals
     beta_scenarios = [
         ([beta(a=1, b=1), beta(a=1, b=2)], "Beta(1,1) and Beta(1,2)", [1/3, 2/3], [1/3, 2/3]),
         ([beta(a=1, b=1), beta(a=1, b=3)], "Beta(1,1) and Beta(1,3)", [1/4, 3/4], [1/4, 3/4]),
@@ -165,13 +165,4 @@ if __name__ == "__main__":
         plot_samples(samples, f"Correlated Samples (Gumbel Copula, Theta={theta})")
         evaluate_qpq_system(samples, goal_utils, goal_tasks, f"./images/QPQ_gumbel_copula_theta_{theta}.png")
 
-    # Scenario 6: Independent with beta marginals
-    beta_scenarios = [
-        ([beta(a=1, b=2), beta(a=1, b=2)], "Beta(1,2) and Beta(1,2) 2-2", [2/4, 2/4], [2/4, 2/4]),
-        ([beta(a=1, b=2), beta(a=1, b=2)], "Beta(1,2) and Beta(1,2) 1-3", [1/4, 3/4], [1/4, 3/4]),
-        ([beta(a=1, b=2), beta(a=1, b=2)], "Beta(1,2) and Beta(1,2) 1-9", [1/10, 9/10], [1/10, 9/10])
-    ]
-    for marginals, label, gutils, gtasks in beta_scenarios:
-        samples = generate_independent_samples(num_samples, marginals)
-        plot_samples(samples, f"Independent Samples with Marginals: {label}")
-        evaluate_qpq_system(samples, gutils, gtasks, f"./images/QPQ_beta_{label.replace(' ', '_').replace(',', '.')}.png")
+    
