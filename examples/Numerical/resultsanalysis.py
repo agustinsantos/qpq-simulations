@@ -8,8 +8,11 @@ from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import GradientBoostingRegressor
 
+num_cluster1 = 1
+num_cluster2 = 3
+
 # File path
-file_path = "lambda_optimization_results-1-2.csv"
+file_path = f"lambda_optimization_results-{num_cluster1}-{num_cluster2}.csv"
 
 # Check if the file exists
 if not os.path.exists(file_path):
@@ -64,10 +67,14 @@ else:
         plt.plot(X_tasks_range, y_pred_lambda1_tasks, '-', label="Lambda1 (regression)", color="darkblue")
         plt.plot(X_tasks, y_lambda2_tasks, 'o', label="Lambda2 (observed)", color="orange")
         plt.plot(X_tasks_range, y_pred_lambda2_tasks, '-', label="Lambda2 (regression)", color="darkorange")
-        plt.title(f"Change in Lambda Values with Tasks Deviation (Utility Deviation = {fixed_deviation})")
+        title = f"Change in Lambda Values with Tasks Deviation (Utility Deviation = {fixed_deviation})"
+        plt.title(title)
         plt.xlabel("Tasks Deviation")
         plt.ylabel("Lambda Values")
         plt.legend()
+        file = "./images/" + title + f"{num_cluster1}-{num_cluster2}.png"
+        plt.savefig(file, dpi=600, bbox_inches="tight")
+        print(f"Plot saved to {file}")
         plt.show()
 
         # Non-linear regression using Gradient Boosting for lambda1 and lambda2 (utility_deviation fixed)
@@ -92,10 +99,14 @@ else:
         plt.plot(X_utility_range, y_pred_lambda1_utility, '-', label="Lambda1 (regression)", color="darkblue")
         plt.plot(X_utility, y_lambda2_utility, 'o', label="Lambda2 (observed)", color="orange")
         plt.plot(X_utility_range, y_pred_lambda2_utility, '-', label="Lambda2 (regression)", color="darkorange")
-        plt.title(f"Change in Lambda Values with Utility Deviation (Tasks Deviation = {fixed_deviation})")
+        title = f"Change in Lambda Values with Utility Deviation (Tasks Deviation = {fixed_deviation})"
+        plt.title(title)
         plt.xlabel("Utility Deviation")
         plt.ylabel("Lambda Values")
         plt.legend()
+        file = "./images/" + title + f"{num_cluster1}-{num_cluster2}.png"
+        plt.savefig(file, dpi=600, bbox_inches="tight")
+        print(f"Plot saved to {file}")
         plt.show()
 
         # Spectrum of Lambda1 and Lambda2 for specific deviations
@@ -109,11 +120,15 @@ else:
         # Add the special point (1, 0)
         plt.scatter([1], [0], color="red", label="(Lambda1=1, Lambda2=0)", s=100, marker="x")
 
-        plt.title("Spectrum of Lambda1 and Lambda2 for Tasks Deviations")
+        title = "Spectrum of Lambda1 and Lambda2 for Tasks Deviations"
+        plt.title(title)
         plt.xlabel("Lambda1")
         plt.ylabel("Lambda2")
         plt.legend()
         plt.grid()
+        file = "./images/" + title + f"{num_cluster1}-{num_cluster2}.png"
+        plt.savefig(file, dpi=600, bbox_inches="tight")
+        print(f"Plot saved to {file}")
         plt.show()
 
         for deviation in representative_deviations:
@@ -123,9 +138,13 @@ else:
         # Add the special point (1, 0)
         plt.scatter([1], [0], color="red", label="(Lambda1=1, Lambda2=0)", s=100, marker="x")
 
-        plt.title("Spectrum of Lambda1 and Lambda2 for Utility Deviations")
+        title = "Spectrum of Lambda1 and Lambda2 for Utility Deviations"
+        plt.title(title)
         plt.xlabel("Lambda1")
         plt.ylabel("Lambda2")
         plt.legend()
         plt.grid()
+        file = "./images/" + title + f"{num_cluster1}-{num_cluster2}.png"
+        plt.savefig(file, dpi=600, bbox_inches="tight")
+        print(f"Plot saved to {file}")
         plt.show()
