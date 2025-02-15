@@ -96,7 +96,7 @@ def lagrangian(params):
 if __name__ == "__main__":
     # Parameters for the beta distributions (alpha and beta)
     alpha_x, beta_x = 1, 1  # Parameters for x
-    alpha_y, beta_y = 1, 4  # Parameters for y
+    alpha_y, beta_y = 1, 2  # Parameters for y
     print(f"Solution for clusters: {beta_x}, {beta_y}")
 
     goal_utils = (beta_y + 1)/(beta_x + 1)

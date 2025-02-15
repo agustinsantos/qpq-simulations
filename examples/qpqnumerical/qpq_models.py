@@ -114,7 +114,7 @@ class QPQModelBase(ABC):
         integral1 = self._get_from_cache(lambda1, lambda2, self._integral_effort1)
         integral2 = self._get_from_cache(lambda1, lambda2, self._integral_effort2)
         obj_function = integral1 + integral2
-        print(f"\tlambda1={lambda1:.4f}, lambda2={lambda2:.4f}, Objective={obj_function:.4f}")
+        #print(f"\tlambda1={lambda1:.4f}, lambda2={lambda2:.4f}, Objective={obj_function:.4f}")
         return obj_function
 
 class QPQModelMax(QPQModelBase):
@@ -123,14 +123,14 @@ class QPQModelMax(QPQModelBase):
     def __init__(self, bidistribution: Bidistribution):
         """Initialize the Max model with an instance of Bidistribution."""
         super().__init__(bidistribution)
-        self.model = "Max"
+        self.model = "max"
 
     def _integral_effort1(self, lambda1, lambda2):
         """Double integral for the computation of the effort of the player 1 (must be implemented in subclasses)."""
         result, _ = dblquad(
             lambda theta2, theta1: theta1 * self.pi(theta1, theta2),
             0, 1,
-            lambda theta1: max(0, lambda1 * theta1 + lambda2), lambda theta1: 1
+            lambda theta1: 0, lambda theta1: min(1, lambda1 * theta1 + lambda2)
         )
         return result
 
@@ -139,7 +139,7 @@ class QPQModelMax(QPQModelBase):
         result, _ = dblquad(
             lambda theta1, theta2: theta2 * self.pi(theta1, theta2),
             0, 1,
-            lambda theta2: max(0, (theta2 - lambda2) / lambda1), lambda theta2: 1
+            lambda theta2: 0, lambda theta2: min(1, (theta2 - lambda2) / lambda1)
         )
         return result
     
@@ -148,7 +148,7 @@ class QPQModelMax(QPQModelBase):
         result, _ = dblquad(
             lambda theta2, theta1: self.tasks1(theta1, theta2) * self.pi(theta1, theta2),  # Function to integrate
             0, 1,  # Outer integral limits (theta1)
-            lambda theta1: max(0, lambda1 * theta1 + lambda2),  lambda theta1: 1  # Inner integral limits (theta2)
+            lambda theta1: 0,  lambda theta1: min(1, lambda1 * theta1 + lambda2)
         )
         return result
     
@@ -158,7 +158,7 @@ class QPQModelMin(QPQModelBase):
     def __init__(self, bidistribution: Bidistribution):
         """Initialize the Min model with an instance of Bidistribution."""
         super().__init__(bidistribution)
-        self.model = "Min"
+        self.model = "min"
 
     def _integral_effort1(self, lambda1, lambda2):
         """Double integral for the computation of the effort of the player 1."""
