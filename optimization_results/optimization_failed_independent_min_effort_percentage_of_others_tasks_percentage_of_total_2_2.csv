@@ -1,0 +1,5 @@
+model,copula_name,effort_constraint,task_constraint,num_cluster1,num_cluster2,optimal_goal_utility,optimal_goal_tasks,actual_goal_utility,actual_goal_tasks,utility_deviation,tasks_deviation
+min,independent,percentage_of_others,percentage_of_total,2,2,1.0,0.5,0.99,0.37,-0.01,-0.13
+min,independent,percentage_of_others,percentage_of_total,2,2,1.0,0.5,1.09,0.37,0.09,-0.13
+min,independent,percentage_of_others,percentage_of_total,2,2,1.0,0.5,1.1,0.37,0.1,-0.13
+min,independent,percentage_of_others,percentage_of_total,2,2,1.0,0.5,1.11,0.37,0.11,-0.13

@@ -1,0 +1,10 @@
+Por simular
+
+--> Modelo: max con tareas sobre el otro, y utilidad medida sobre el otro
+Caso: independientes, 1 vs 1
+fijar utilidad = 1 y tareas = 1 pero variar tareas desde 0.05 hasta 10 de 0.5 en 0.5
+
+--> Modelo: max con tareas sobre el otro, y utilidad medida sobre el otro
+Caso: independientes, 1 vs 2
+fijar utilidad = 1/2 y tareas = 1/2 pero variar tareas desde 0.05 hasta 10 de 0.5 en 0.5
+

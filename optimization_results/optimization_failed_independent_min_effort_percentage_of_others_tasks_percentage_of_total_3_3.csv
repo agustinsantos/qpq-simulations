@@ -1,0 +1,10 @@
+model,copula_name,effort_constraint,task_constraint,num_cluster1,num_cluster2,optimal_goal_utility,optimal_goal_tasks,actual_goal_utility,actual_goal_tasks,utility_deviation,tasks_deviation,lambda1,lambda2,objective,effort1,effort2,tasks1,tasks2,constraint1,constraint2
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.05,0.42,0.05,-0.08,,,,,,,,,
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.09,0.46,0.09,-0.04,,,,,,,,,
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.1,0.47,0.1,-0.03,,,,,,,,,
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.1,0.46,0.1,-0.04,,,,,,,,,
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.1,0.45,0.1,-0.05,,,,,,,,,
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,0.96,0.39,-0.04,-0.11
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.11,0.46,0.11,-0.04
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,1.11,0.45,0.11,-0.05
+min,independent,percentage_of_others,percentage_of_total,3,3,1.0,0.5,0.9299999999999999,0.38,-0.07,-0.12

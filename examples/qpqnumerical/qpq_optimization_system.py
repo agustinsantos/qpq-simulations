@@ -144,12 +144,16 @@ class QPQOptimizationSystem:
             {'type':'eq', 'fun': self.task_constraint_func},
             {'type':'eq', 'fun': self.effort_constraint_func}
         ]
+
+        # Define a function to return the negative of total_effort
+        def negative_total_effort(lambdas):
+            return -1 * self.model.total_effort(lambdas)
         
         if isinstance(self.model, QPQModelMin):
             result = minimize(self.model.total_effort, initial_guess, constraints=constraints, tol=1e-12,
                             method='SLSQP', options={'ftol':1e-8, 'disp':True})
         else:
-            result = minimize(-self.model.total_effort, initial_guess, constraints=constraints, tol=1e-12,
+            result = minimize(negative_total_effort, initial_guess, constraints=constraints, tol=1e-12,
                             method='SLSQP', options={'ftol':1e-8, 'disp':True})
         
         return result

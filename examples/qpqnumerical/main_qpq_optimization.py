@@ -2,33 +2,62 @@ import numpy as np
 import pandas as pd
 import os
 import itertools
-from scipy.stats import uniform, beta, gaussian_kde
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import PolynomialFeatures
-from sklearn.pipeline import make_pipeline
 
 from bivariate_distribution import Bidistribution
 from qpq_optimization_system import QPQOptimizationSystem
+
+def load_completed_scenarios(file_path, expected_columns):
+    """Load completed scenarios from a given file and return a set of (utility_deviation, tasks_deviation)."""
+    if os.path.exists(file_path):
+        print(f"Loading existing results from {file_path}")
+        df = pd.read_csv(file_path)
+
+        # Ensure the loaded data contains expected columns
+        if not set(expected_columns).issubset(df.columns):
+            raise ValueError(f"CSV file {file_path} does not have the expected columns.")
+
+        # Round values before storing in the set
+        return set(zip(
+            df["utility_deviation"].round(ROUND_DECIMALS),
+            df["tasks_deviation"].round(ROUND_DECIMALS)
+        ))
+    return set()
 
 
 # Main function to run the scenarios
 if __name__ == "__main__":
     # Define precision for rounding
     ROUND_DECIMALS = 5
+    EXPLORATION_MARGIN = 0.03
 
     debug = False
-    save_dir = "./optimization_results/"
+    save_dir = "./optimization_results2/"
     # Ensure the save directory exists
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
 
+    # Define expected columns
+    expected_columns = [
+        'model','copula_name', 'effort_constraint','task_constraint',
+        "num_cluster1", "num_cluster2", "optimal_goal_utility", "optimal_goal_tasks", 
+        "actual_goal_utility", "actual_goal_tasks", "utility_deviation", "tasks_deviation",
+        "lambda1", "lambda2", "objective", "effort1", "effort2", 
+        "tasks1", "tasks2", "constraint1", "constraint2"
+    ]
+    failed_expected_columns = [
+        'model','copula_name', 'effort_constraint','task_constraint',
+        "num_cluster1", "num_cluster2", "optimal_goal_utility", "optimal_goal_tasks", 
+        "actual_goal_utility", "actual_goal_tasks", "utility_deviation", "tasks_deviation"
+    ]
+
     # Possible values for model, effort_constraint, and task_constraint
-    models = ["min", "max"]
+    models = ["max"] #,"min"]
     effort_constraints = ["percentage_of_others", "percentage_of_total"]
     task_constraints = ["percentage_of_others", "percentage_of_total"]
    
+    # TODO - Implement other alternatives for the optimization
     effort_constraint="percentage_of_others"
-    task_constraint="percentage_of_total"
+    task_constraint="percentage_of_others"
 
     # Clayton copula parameter (positive for positive dependence)
     # If theta = 0 we obtain the independence copula.
@@ -40,18 +69,14 @@ if __name__ == "__main__":
         copula = 'clayton'
         copula_name = f"{copula}-{theta}"
 
-        # Values for num_cluster2
-    num_cluster2_values = [1, 2, 3]
+    # Generate all combinations of num_cluster1 and num_cluster2
+    num_cluster_values = [(1,1), (1,2)] #, (2,2), (1,3), (3,3)]
+    #num_cluster_values = [(num_cluster1, num_cluster2) for num_cluster2 in range(1, 4) for num_cluster1 in range(1, num_cluster2 + 1)]
     
-
-    # Parameters for the beta distributions (alpha and beta)
-    num_cluster1 = 1
-    #num_cluster2 = 1
-
     # Iterate over all combinations of model, effort_constraint, and task_constraint
     for model in models:
-        # Iterate over the values of num_cluster2
-        for num_cluster2 in num_cluster2_values:
+        # Iterate over the values of num_cluster1 and num_cluster2
+        for num_cluster1, num_cluster2 in num_cluster_values:
             if (model == "min"):
                 # Parameters for the beta distributions (alpha and beta)
                 alpha_x, beta_x = 1, num_cluster1  # Parameters for x
@@ -67,9 +92,7 @@ if __name__ == "__main__":
             failed_result_file_path = os.path.join(save_dir, f"optimization_failed_{model_name}.csv")
 
             # Create an instance of the bivariate distribution
-            # Scenario: Independent with marginals
-            #marginals = [uniform(loc=0, scale=1), uniform(loc=0, scale=1)]
-            #marginals = [beta(alpha_x, beta_x), beta(alpha_y,beta_y)]
+            # TODO Scenario: Independent with marginals
             bidistribution = Bidistribution(alpha_x, beta_x, alpha_y, beta_y, copula_type=copula, theta=theta)
 
             plot_file = os.path.join(save_dir, f"joint_distribution_{model_name}_{num_cluster1}_{num_cluster2}_plot.png")
@@ -81,11 +104,11 @@ if __name__ == "__main__":
                 bidistribution.plot_joint_distribution(n_samples, save_as=plot_file)
                 
             # Set the range and step size for deviations
-            utility_deviation_range = np.arange(-0.2, 0.2, 0.01)
+            utility_deviation_range = np.arange(-0.90, 0.90, 0.05) #np.arange(-0.13, 0.13, 0.01)
             if 0.0 not in utility_deviation_range:
                 utility_deviation_range = np.sort(np.append(utility_deviation_range, 0.0))
             
-            tasks_deviation_range = np.arange(-0.2, 0.2, 0.01)
+            tasks_deviation_range = np.arange(-0.90, 0.90, 0.05) #np.arange(-0.13, 0.13, 0.01)
             if 0.0 not in tasks_deviation_range:
                 tasks_deviation_range = np.sort(np.append(tasks_deviation_range, 0.0))
 
@@ -94,36 +117,14 @@ if __name__ == "__main__":
                                                    tasks_deviation_range.round(ROUND_DECIMALS)))
 
             # Sort pairs by their distance to (0,0)
-            all_scenarios = sorted(all_scenarios, key=lambda x: abs(x[0]) + abs(x[1]))
+            all_scenarios = sorted(all_scenarios, key=lambda x: x[0]*x[0] + x[1]*x[1])
 
-            # Define expected columns
-            expected_columns = [
-                'model','copula_name', 'effort_constraint','task_constraint',
-                "num_cluster1", "num_cluster2", "utility_deviation", "tasks_deviation",
-                "lambda1", "lambda2", "objective", "effort1", "effort2", 
-                "tasks1", "tasks2", "constraint1", "constraint2"
-            ]
-            
-            # Load existing results if file exists
-            print(f"Loading existing results from {result_file_path}")
-            if os.path.exists(result_file_path):
-                existing_results = pd.read_csv(result_file_path)
-                
-                # Ensure the loaded data contains expected columns
-                if not set(expected_columns).issubset(existing_results.columns):
-                    raise ValueError("El archivo CSV existente no tiene las columnas esperadas.")
-                
-                # Round values before storing in the set
-                completed_scenarios = set(zip(
-                    existing_results["utility_deviation"].round(ROUND_DECIMALS),
-                    existing_results["tasks_deviation"].round(ROUND_DECIMALS)
-                ))
-            else:
-                existing_results = pd.DataFrame(columns=expected_columns)
-                completed_scenarios = set()
+            # Load completed scenarios from both success and failed files
+            successful_scenarios = load_completed_scenarios(result_file_path, expected_columns)
+            completed_scenarios = successful_scenarios | load_completed_scenarios(failed_result_file_path, failed_expected_columns)  # Merge both sets
 
             # Parameters
-            save_every = 5  # Save every 5 iterations
+            save_every = 3  # Save every 3 iterations
 
             # List to store results
             results = []
@@ -132,19 +133,25 @@ if __name__ == "__main__":
             # Iterate through scenarios in the sorted order
             for utility_deviation, tasks_deviation in all_scenarios:
                 # Round before checking existence
-                scenario_key = (round(utility_deviation, ROUND_DECIMALS), round(tasks_deviation, ROUND_DECIMALS))
+                utility_dev = round(utility_deviation, ROUND_DECIMALS)
+                tasks_dev = round(tasks_deviation, ROUND_DECIMALS)
+                scenario_key = (utility_dev, tasks_dev)
                 if scenario_key in completed_scenarios:
                     continue  # Skip already processed scenarios
+                
                 print(f"Processing scenario:{scenario_key}, number of completed scenarios: {len(completed_scenarios)}")
                 print(f"Copula: {copula_name}, Model: {model}, Effort constraint: {effort_constraint}, Task constraint: {task_constraint}")
                 print(f"\tClusters: {num_cluster1}, {num_cluster2}; Utility deviation: {utility_deviation}, Tasks deviation: {tasks_deviation}")
 
-                #goal_utils = (beta_y + 1) / (beta_x + 1) + utility_deviation
-                #goal_tasks = (beta_y) / (beta_x + beta_y) + tasks_deviation
-                goal_utils, goal_tasks = QPQOptimizationSystem.get_optimal_goals(model, effort_constraint, task_constraint, num_cluster1, num_cluster2)
-                print(f"\tTrying with goal_utils={goal_utils:.2f}, goal_tasks={goal_tasks:.2f}")
+                # Calculate the optimal goals
+                optimal_goal_utility, optimal_goal_tasks = QPQOptimizationSystem.get_optimal_goals(model, effort_constraint, task_constraint, num_cluster1, num_cluster2)
+                
+                # Calculate the actual goal values
+                goal_utility = optimal_goal_utility + utility_deviation
+                goal_tasks = optimal_goal_tasks + tasks_deviation
+                print(f"\tTrying with goal_utils={goal_utility:.2f}, goal_tasks={goal_tasks:.2f}")
 
-                output_file = f"./images/{model_name}_{copula_name}_B({alpha_x},{beta_x})-B({alpha_y},{beta_y})_U{goal_utils:.4f}_T{goal_tasks:.4f}.png"
+                output_file = f"./images/{model_name}_{copula_name}_B({alpha_x},{beta_x})-B({alpha_y},{beta_y})_U{goal_utility:.4f}_T{goal_tasks:.4f}.png"
 
                 # Initial guesses for lambda1, lambda2
                 initial_guess = [0.80, 0.20]  # [lambda1, lambda2]
@@ -155,7 +162,7 @@ if __name__ == "__main__":
                     effort_constraint=effort_constraint,
                     task_constraint=task_constraint,
                     bidistribution=bidistribution,
-                    goal_utils = goal_utils,
+                    goal_utils = goal_utility,
                     goal_tasks = goal_tasks
                 )
                 # Solve for the lambda1 that minimizes the system equation
@@ -170,8 +177,9 @@ if __name__ == "__main__":
                             'copula_name': copula_name,
                             'effort_constraint': effort_constraint,
                             'task_constraint': task_constraint,
-                            "num_cluster1": num_cluster1,
-                            "num_cluster2": num_cluster2,
+                            "num_cluster1": num_cluster1, "num_cluster2": num_cluster2,
+                            "optimal_goal_utility": optimal_goal_utility, "optimal_goal_tasks": optimal_goal_tasks, 
+                            "actual_goal_utility": goal_utility, "actual_goal_tasks": goal_tasks,
                             "utility_deviation": round(utility_deviation, ROUND_DECIMALS),
                             "tasks_deviation": round(tasks_deviation, ROUND_DECIMALS),
                             "lambda1": lambda1_optimal,
@@ -193,7 +201,7 @@ if __name__ == "__main__":
                         results_df = results_df.reindex(columns=expected_columns)
 
                         results_df.to_csv(result_file_path, mode="a", header=not os.path.exists(result_file_path), index=False)
-                        results = []  # Clear buffer                    
+                        results = []  # Clear buffer
 
                     if (debug):
                         # Evaluate objective and constraints at the solution
@@ -214,16 +222,15 @@ if __name__ == "__main__":
                 else:
                     print("\tFailed to find a solution.")
                     failed_results.append({
-                                'model': model,
-                                'copula_name': copula_name,
-                                'effort_constraint': effort_constraint,
-                                'task_constraint': task_constraint,
-                                "num_cluster1": num_cluster1,
-                                "num_cluster2": num_cluster2,
-                                "utility_deviation": round(utility_deviation, ROUND_DECIMALS),
-                                "tasks_deviation": round(tasks_deviation, ROUND_DECIMALS),
-                                "goal_utils": goal_utils,
-                                "goal_tasks": goal_tasks
+                            'model': model,
+                            'copula_name': copula_name,
+                            'effort_constraint': effort_constraint,
+                            'task_constraint': task_constraint,
+                            "num_cluster1": num_cluster1, "num_cluster2": num_cluster2,
+                            "optimal_goal_utility": optimal_goal_utility, "optimal_goal_tasks": optimal_goal_tasks, 
+                            "actual_goal_utility": goal_utility, "actual_goal_tasks": goal_tasks,
+                            "utility_deviation": round(utility_deviation, ROUND_DECIMALS),
+                            "tasks_deviation": round(tasks_deviation, ROUND_DECIMALS)
                             })
                     
                     # Save results periodically
